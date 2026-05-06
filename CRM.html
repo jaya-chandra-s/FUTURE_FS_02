@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini CRM — Lead Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ============================================================
+       CSS VARIABLES — "Dark Command Center" palette
+    ============================================================ */
+    :root {
+      --bg:          #080c18;
+      --bg2:         #0d1325;
+      --bg3:         #111827;
+      --glass:       rgba(255,255,255,0.035);
+      --glass-bd:    rgba(255,255,255,0.07);
+      --amber:       #f59e0b;
+      --amber-dim:   rgba(245,158,11,0.12);
+      --amber-glow:  rgba(245,158,11,0.25);
+      --cyan:        #22d3ee;
+      --cyan-dim:    rgba(34,211,238,0.10);
+      --green:       #10b981;
+      --green-dim:   rgba(16,185,129,0.12);
+      --red:         #f43f5e;
+      --red-dim:     rgba(244,63,94,0.12);
+      --purple:      #a78bfa;
+      --txt:         #e2e8f0;
+      --txt2:        #94a3b8;
+      --txt3:        #475569;
+      --border:      rgba(255,255,255,0.06);
+      --shadow:      0 4px 24px rgba(0,0,0,0.45);
+      --shadow-lg:   0 12px 48px rgba(0,0,0,0.6);
+      --f-display:   'Syne', sans-serif;
+      --f-body:      'DM Sans', sans-serif;
+      --f-mono:      'IBM Plex Mono', monospace;
+      --r:           10px;
+      --r-lg:        16px;
+    }
+
+    /* ============================================================
+       RESET & BASE
+    ============================================================ */
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    html { scroll-behavior: smooth; cursor: none; }
+    body {
+      background: var(--bg);
+      color: var(--txt);
+      font-family: var(--f-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--amber); border-radius: 2px; }
+    input, select, textarea, button { font-family: inherit; cursor: none; }
+    button { cursor: none; }
+    a { cursor: none; }
+
+    /* ============================================================
+       CUSTOM CURSOR — "Top Left Corner Bracket"
+       Design: An L-shaped bracket ⌐ that acts as the cursor.
+       - #cur-bracket  : the main top-left corner bracket (two lines)
+       - #cur-dot      : tiny dot at the corner intersection point
+       - On hover      : bracket expands + amber fill effect
+       - On click      : bracket pulses inward
+       pointer-events: none on all parts
+    ============================================================ */
+
+    /* Bracket container */
+    #cur-bracket {
+      position: fixed;
+      top: 0; left: 0;
+      width: 22px;
+      height: 22px;
+      pointer-events: none;
+      z-index: 99999;
+      transition: opacity 0.25s ease;
+    }
+
+    /* The two arms of the L-bracket — built with pseudo-elements */
+    #cur-bracket::before,
+    #cur-bracket::after {
+      content: '';
+      position: absolute;
+      background: var(--amber);
+      transition:
+        width  0.25s cubic-bezier(0.23,1,0.32,1),
+        height 0.25s cubic-bezier(0.23,1,0.32,1),
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+    }
+
+    /* Horizontal arm (top) */
+    #cur-bracket::before {
+      top: 0; left: 0;
+      width: 14px;
+      height: 2px;
+      box-shadow: 0 0 8px rgba(245,158,11,0.7);
+    }
+
+    /* Vertical arm (left) */
+    #cur-bracket::after {
+      top: 0; left: 0;
+      width: 2px;
+      height: 14px;
+      box-shadow: 0 0 8px rgba(245,158,11,0.7);
+    }
+
+    /* Hover state — bracket grows larger, glows brighter */
+    #cur-bracket.hov::before {
+      width: 20px;
+      background: #fff;
+      box-shadow: 0 0 12px rgba(255,255,255,0.8);
+    }
+    #cur-bracket.hov::after {
+      height: 20px;
+      background: #fff;
+      box-shadow: 0 0 12px rgba(255,255,255,0.8);
+    }
+
+    /* Click state — shrink */
+    #cur-bracket.clk::before { width: 8px; }
+    #cur-bracket.clk::after  { height: 8px; }
+
+    /* The corner dot — sits at exact mouse position */
+    #cur-dot {
+      position: fixed;
+      top: 0; left: 0;
+      width: 3px;
+      height: 3px;
+      background: var(--amber);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 100000;
+      box-shadow: 0 0 6px var(--amber);
+      transition: background 0.2s ease, transform 0.05s ease;
+    }
+    #cur-dot.hov { background: #fff; box-shadow: 0 0 8px #fff; }
+    #cur-dot.clk { transform: scale(2); }
+
+    /* Hide on touch */
+    @media (hover: none) {
+      #cur-bracket, #cur-dot { display: none !important; }
+      html, input, select, textarea, button, a { cursor: auto !important; }
+    }
+
+    /* ============================================================
+       NOISE OVERLAY
+    ============================================================ */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9997;
+      opacity: 0.5;
+    }
+
+    /* ============================================================
+       GRID BACKGROUND
+    ============================================================ */
+    .grid-bg {
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(245,158,11,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,158,11,0.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ============================================================
+       TOAST NOTIFICATIONS
+    ============================================================ */
+    #toast-container {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      z-index: 9000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: var(--r);
+      font-size: 0.85rem;
+      color: var(--txt);
+      box-shadow: var(--shadow-lg);
+      min-width: 240px;
+      max-width: 320px;
+      animation: toast-in 0.35s cubic-bezier(0.23,1,0.32,1) forwards;
+      font-family: var(--f-body);
+    }
+    .toast.success { border-left-color: var(--green); }
+    .toast.error   { border-left-color: var(--red); }
+    .toast.info    { border-left-color: var(--cyan); }
+    .toast.out     { animation: toast-out 0.3s ease forwards; }
+
+    .toast-icon { font-size: 1rem; flex-shrink: 0; }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes toast-out {
+      to { opacity: 0; transform: translateX(20px); }
+    }
+
+    /* ============================================================
+       LOGIN SCREEN
+    ============================================================ */
+    #login-screen {
+      position: fixed; inset: 0;
+      background: var(--bg);
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+
+    .login-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-bd);
+      border-radius: var(--r-lg);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .login-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--amber), transparent);
+    }
+
+    .login-logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .login-logo-icon {
+      width: 52px; height: 52px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 1.4rem;
+    }
+
+    .login-title {
+      font-family: var(--f-display);
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--txt);
+      letter-spacing: -0.02em;
+    }
+
+    .login-sub {
+      font-size: 0.82rem;
+      color: var(--txt2);
+      margin-top: 4px;
+      font-family: var(--f-mono);
+    }
+
+    .login-hint {
+      font-family: var(--f-mono);
+      font-size: 0.72rem;
+      color: var(--txt3);
+      text-align: center;
+      margin-bottom: 24px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      letter-spacing: 0.05em;
+    }
+    .login-hint span { color: var(--amber); }
+
+    .form-field { margin-bottom: 16px; }
+
+    .form-label {
+      display: block;
+      font-family: var(--f-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--txt2);
+      margin-bottom: 6px;
+    }
+
+    .form-input {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--txt);
+      font-size: 0.92rem;
+      padding: 11px 14px;
+      border-radius: var(--r);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .form-input:focus {
+      border-color: rgba(245,158,11,0.5);
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.08);
+    }
+
+    .login-error {
+      font-size: 0.78rem;
+      color: var(--red);
+      font-family: var(--f-mono);
+      margin-top: 4px;
+      display: none;
+    }
+    .login-error.show { display: block; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--f-display);
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 12px 24px;
+      border: none;
+      border-radius: var(--r);
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: white;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn:active::after { opacity: 0.08; }
+
+    .btn-primary {
+      background: var(--amber);
+      color: #0a0f1e;
+      width: 100%;
+      margin-top: 8px;
+      box-shadow: 0 4px 20px rgba(245,158,11,0.25);
+    }
+
+    .btn-primary:hover {
+      background: #fbbf24;
+      box-shadow: 0 6px 28px rgba(245,158,11,0.4);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-sm {
+      padding: 7px 14px;
+      font-size: 0.78rem;
+      border-radius: 7px;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--txt2);
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(255,255,255,0.15);
+      color: var(--txt);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .btn-danger {
+      background: var(--red-dim);
+      border: 1px solid rgba(244,63,94,0.2);
+      color: var(--red);
+    }
+
+    .btn-danger:hover {
+      background: rgba(244,63,94,0.2);
+    }
+
+    .btn-cyan {
+      background: var(--cyan-dim);
+      border: 1px solid rgba(34,211,238,0.2);
+      color: var(--cyan);
+    }
+
+    .btn-cyan:hover { background: rgba(34,211,238,0.2); }
+
+    /* ============================================================
+       MAIN APP LAYOUT
+    ============================================================ */
+    #app {
+      display: none;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    #app.visible { display: block; }
+
+    /* ============================================================
+       HEADER
+    ============================================================ */
+    .app-header {
+      position: sticky; top: 0;
+      z-index: 100;
+      background: rgba(8,12,24,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .header-logo {
+      width: 36px; height: 36px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245,158,11,0.25);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-family: var(--f-display);
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--txt);
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .header-title small {
+      display: block;
+      font-family: var(--f-mono);
+      font-size: 0.62rem;
+      color: var(--txt3);
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .admin-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245,158,11,0.2);
+      border-radius: 20px;
+      font-family: var(--f-mono);
+      font-size: 0.7rem;
+      color: var(--amber);
+      letter-spacing: 0.05em;
+    }
+
+    .admin-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ============================================================
+       MAIN CONTENT
+    ============================================================ */
+    .app-main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 60px;
+    }
+
+    /* ============================================================
+       STATS STRIP
+    ============================================================ */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-bd);
+      border-radius: var(--r);
+      padding: 18px 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .stat-card:hover {
+      border-color: rgba(255,255,255,0.12);
+      transform: translateY(-2px);
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 1px;
+      opacity: 0.6;
+    }
+
+    .stat-card.amber::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+    .stat-card.cyan::before  { background: linear-gradient(90deg, transparent, var(--cyan),  transparent); }
+    .stat-card.green::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+    .stat-card.purple::before{ background: linear-gradient(90deg, transparent, var(--purple),transparent); }
+
+    .stat-label {
+      font-family: var(--f-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--txt3);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-family: var(--f-display);
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-card.amber .stat-value { color: var(--amber); }
+    .stat-card.cyan  .stat-value { color: var(--cyan);  }
+    .stat-card.green .stat-value { color: var(--green); }
+    .stat-card.purple.stat-value{ color: var(--purple); }
+    .stat-card.purple .stat-value { color: var(--purple); }
+
+    .stat-sub {
+      font-size: 0.73rem;
+      color: var(--txt3);
+    }
+
+    /* ============================================================
+       TWO-COLUMN LAYOUT
+    ============================================================ */
+    .two-col {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* ============================================================
+       PANEL / CARD
+    ============================================================ */
+    .panel {
+      background: var(--glass);
+      border: 1px solid var(--glass-bd);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .panel-header {
+      padding: 18px 22px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-family: var(--f-display);
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--txt);
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title-icon {
+      width: 28px; height: 28px;
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem;
+    }
+
+    .panel-body { padding: 20px 22px; }
+
+    /* ============================================================
+       ADD LEAD FORM
+    ============================================================ */
+    .add-form .form-field { margin-bottom: 14px; }
+
+    .add-form .form-input,
+    .add-form select.form-input option {
+      background: rgba(255,255,255,0.04);
+    }
+
+    .add-form select.form-input {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* ============================================================
+       DASHBOARD PANEL
+    ============================================================ */
+    .dash-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--txt3);
+      font-size: 0.85rem;
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--txt);
+      font-size: 0.85rem;
+      padding: 9px 12px 9px 32px;
+      border-radius: var(--r);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      font-family: var(--f-body);
+    }
+
+    .search-input:focus {
+      border-color: rgba(245,158,11,0.4);
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.07);
+    }
+
+    .filter-select {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--txt2);
+      font-size: 0.82rem;
+      padding: 9px 12px;
+      border-radius: var(--r);
+      outline: none;
+      font-family: var(--f-mono);
+      transition: border-color 0.2s ease;
+      appearance: none;
+      padding-right: 28px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      background-color: rgba(255,255,255,0.04);
+    }
+
+    .filter-select:focus { border-color: rgba(245,158,11,0.4); }
+
+    /* ============================================================
+       LEADS TABLE
+    ============================================================ */
+    .leads-table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    thead tr {
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-family: var(--f-mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--txt3);
+      padding: 10px 14px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      transition: background 0.15s ease;
+      animation: row-in 0.3s ease;
+    }
+
+    tbody tr:hover { background: rgba(255,255,255,0.025); }
+
+    @keyframes row-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    td {
+      padding: 12px 14px;
+      color: var(--txt2);
+      vertical-align: middle;
+    }
+
+    td.lead-name {
+      color: var(--txt);
+      font-weight: 500;
+    }
+
+    td.lead-email {
+      font-family: var(--f-mono);
+      font-size: 0.78rem;
+      color: var(--txt3);
+    }
+
+    /* Status badge */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-family: var(--f-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .status-badge::before {
+      content: '';
+      width: 5px; height: 5px;
+      border-radius: 50%;
+    }
+
+    .status-new       { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+    .status-new::before { background: var(--amber); }
+    .status-contacted { background: var(--cyan-dim);  color: var(--cyan);  border: 1px solid rgba(34,211,238,0.2); }
+    .status-contacted::before { background: var(--cyan); }
+    .status-converted { background: var(--green-dim); color: var(--green); border: 1px solid rgba(16,185,129,0.2); }
+    .status-converted::before { background: var(--green); }
+
+    /* Source tag */
+    .source-tag {
+      font-size: 0.73rem;
+      color: var(--txt3);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 8px;
+      font-family: var(--f-mono);
+      white-space: nowrap;
+    }
+
+    /* Action buttons cell */
+    .actions-cell {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+
+    /* Inline status select in table */
+    .status-select {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--txt2);
+      font-size: 0.75rem;
+      padding: 5px 8px;
+      border-radius: 7px;
+      outline: none;
+      font-family: var(--f-mono);
+      transition: border-color 0.2s ease;
+      appearance: none;
+      padding-right: 20px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%2394a3b8'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 6px center;
+      background-color: rgba(255,255,255,0.03);
+    }
+
+    .status-select:focus { border-color: rgba(245,158,11,0.4); }
+
+    /* ============================================================
+       EMPTY STATE
+    ============================================================ */
+    .empty-state {
+      padding: 60px 20px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      font-size: 2.5rem;
+      margin-bottom: 14px;
+      opacity: 0.3;
+    }
+
+    .empty-title {
+      font-family: var(--f-display);
+      font-size: 0.95rem;
+      color: var(--txt2);
+      margin-bottom: 6px;
+    }
+
+    .empty-sub {
+      font-size: 0.8rem;
+      color: var(--txt3);
+    }
+
+    /* ============================================================
+       MODAL (Notes)
+    ============================================================ */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--bg2);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--r-lg);
+      width: 100%;
+      max-width: 520px;
+      box-shadow: var(--shadow-lg);
+      transform: translateY(20px) scale(0.97);
+      transition: transform 0.3s cubic-bezier(0.23,1,0.32,1);
+      overflow: hidden;
+    }
+
+    .modal-overlay.open .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      padding: 20px 24px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-lead-name {
+      font-family: var(--f-display);
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--txt);
+    }
+
+    .modal-lead-email {
+      font-family: var(--f-mono);
+      font-size: 0.72rem;
+      color: var(--txt3);
+      margin-top: 2px;
+    }
+
+    .modal-close {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--txt2);
+      width: 30px; height: 30px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .modal-close:hover {
+      background: rgba(244,63,94,0.12);
+      border-color: rgba(244,63,94,0.3);
+      color: var(--red);
+    }
+
+    .modal-body { padding: 20px 24px; }
+
+    /* Notes list */
+    .notes-list {
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+    }
+
+    .note-item {
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      margin-bottom: 8px;
+      position: relative;
+      animation: row-in 0.25s ease;
+    }
+
+    .note-text {
+      font-size: 0.85rem;
+      color: var(--txt2);
+      line-height: 1.55;
+      margin-bottom: 5px;
+      padding-right: 24px;
+    }
+
+    .note-meta {
+      font-family: var(--f-mono);
+      font-size: 0.63rem;
+      color: var(--txt3);
+    }
+
+    .note-delete {
+      position: absolute;
+      top: 8px; right: 8px;
+      background: none;
+      border: none;
+      color: var(--txt3);
+      font-size: 0.8rem;
+      transition: color 0.2s ease;
+      padding: 2px;
+    }
+
+    .note-delete:hover { color: var(--red); }
+
+    .note-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .note-textarea {
+      flex: 1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--txt);
+      font-size: 0.85rem;
+      padding: 10px 12px;
+      border-radius: var(--r);
+      outline: none;
+      resize: none;
+      min-height: 70px;
+      font-family: var(--f-body);
+      transition: border-color 0.2s ease;
+    }
+
+    .note-textarea:focus {
+      border-color: rgba(245,158,11,0.4);
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.07);
+    }
+
+    .no-notes {
+      font-size: 0.82rem;
+      color: var(--txt3);
+      text-align: center;
+      padding: 24px;
+      font-family: var(--f-mono);
+    }
+
+    /* ============================================================
+       LEAD COUNT PILL
+    ============================================================ */
+    .count-pill {
+      font-family: var(--f-mono);
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245,158,11,0.2);
+      border-radius: 10px;
+      color: var(--amber);
+    }
+
+    /* ============================================================
+       RESPONSIVE
+    ============================================================ */
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .app-header { padding: 0 20px; }
+      .header-title small { display: none; }
+    }
+
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .form-row { grid-template-columns: 1fr; }
+      .app-main { padding: 20px 16px 40px; }
+      .dash-controls { flex-direction: column; align-items: stretch; }
+      .search-wrap { min-width: unset; }
+      .login-card { padding: 32px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       BACKGROUND
+  ============================================================ -->
+  <div class="grid-bg"></div>
+
+  <!-- ============================================================
+       CURSOR — Top Left Corner Bracket
+       #cur-bracket : L-shaped bracket that tracks mouse
+       #cur-dot     : tiny amber dot at exact cursor position
+  ============================================================ -->
+  <div id="cur-bracket"></div>
+  <div id="cur-dot"></div>
+
+  <!-- ============================================================
+       TOAST CONTAINER
+  ============================================================ -->
+  <div id="toast-container"></div>
+
+  <!-- ============================================================
+       LOGIN SCREEN
+  ============================================================ -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="login-logo-icon">📊</div>
+        <div class="login-title">Mini CRM</div>
+        <div class="login-sub">// Client Lead Management System</div>
+      </div>
+
+      <div class="login-hint">
+        Use <span>admin</span> / <span>1234</span> to sign in
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="login-user">Username</label>
+        <input class="form-input" type="text" id="login-user" placeholder="admin" autocomplete="off" />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="login-pass">Password</label>
+        <input class="form-input" type="password" id="login-pass" placeholder="••••••" />
+        <div class="login-error" id="login-error">Invalid credentials. Try admin / 1234</div>
+      </div>
+
+      <button class="btn btn-primary" onclick="doLogin()">Sign In →</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MAIN APP
+  ============================================================ -->
+  <div id="app">
+
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="header-logo">📊</div>
+        <div class="header-title">
+          Client Lead Management
+          <small>// Mini CRM System</small>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="admin-badge">
+          <div class="admin-dot"></div>
+          ADMIN
+        </div>
+        <button class="btn btn-sm btn-ghost" onclick="doLogout()">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="app-main">
+
+      <!-- STATS -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card amber">
+          <div class="stat-label">Total Leads</div>
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-sub">All time</div>
+        </div>
+        <div class="stat-card cyan">
+          <div class="stat-label">New</div>
+          <div class="stat-value" id="stat-new">0</div>
+          <div class="stat-sub">Awaiting contact</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Contacted</div>
+          <div class="stat-value" id="stat-contacted">0</div>
+          <div class="stat-sub">In pipeline</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-label">Converted</div>
+          <div class="stat-value" id="stat-converted">0</div>
+          <div class="stat-sub">Closed deals</div>
+        </div>
+      </div>
+
+      <!-- TWO COLUMNS -->
+      <div class="two-col">
+
+        <!-- ADD LEAD FORM -->
+        <div class="panel add-form">
+          <div class="panel-header">
+            <div class="panel-title">
+              <div class="panel-title-icon" style="background:var(--amber-dim)">➕</div>
+              Add New Lead
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="form-field">
+              <label class="form-label" for="f-name">Full Name *</label>
+              <input class="form-input" type="text" id="f-name" placeholder="e.g. Jaya Chandra" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-email">Email Address *</label>
+              <input class="form-input" type="email" id="f-email" placeholder="name@example.com" />
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label class="form-label" for="f-source">Source</label>
+                <select class="form-input" id="f-source">
+                  <option value="Website">Website</option>
+                  <option value="Referral">Referral</option>
+                  <option value="Social Media">Social Media</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="f-status">Status</label>
+                <select class="form-input" id="f-status">
+                  <option value="New">New</option>
+                  <option value="Contacted">Contacted</option>
+                  <option value="Converted">Converted</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary" style="margin-top:6px" onclick="addLead()">
+              Add Lead to CRM
+            </button>
+          </div>
+        </div>
+
+        <!-- DASHBOARD PANEL -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <div class="panel-title-icon" style="background:var(--cyan-dim)">📋</div>
+              Lead Dashboard
+              <span class="count-pill" id="leads-count">0</span>
+            </div>
+            <div class="dash-controls">
+              <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input class="search-input" type="text" id="search-input" placeholder="Search leads..." oninput="renderLeads()" />
+              </div>
+              <select class="filter-select" id="filter-status" onchange="renderLeads()">
+                <option value="all">All Status</option>
+                <option value="New">New</option>
+                <option value="Contacted">Contacted</option>
+                <option value="Converted">Converted</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div class="leads-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="leads-tbody">
+                <!-- Injected by JS -->
+              </tbody>
+            </table>
+
+            <!-- Empty state (shown via JS) -->
+            <div class="empty-state" id="empty-state" style="display:none">
+              <div class="empty-icon">🗂️</div>
+              <div class="empty-title">No leads found</div>
+              <div class="empty-sub">Add your first lead using the form →</div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end two-col -->
+
+    </main>
+  </div><!-- end #app -->
+
+  <!-- ============================================================
+       NOTES MODAL
+  ============================================================ -->
+  <div class="modal-overlay" id="notes-modal" onclick="closeNotesModal(event)">
+    <div class="modal" id="modal-box">
+      <div class="modal-header">
+        <div>
+          <div class="modal-lead-name" id="modal-lead-name">Lead Name</div>
+          <div class="modal-lead-email" id="modal-lead-email">email@example.com</div>
+        </div>
+        <button class="modal-close" onclick="closeNotesModal(true)">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-family:var(--f-mono);font-size:0.68rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--txt3);margin-bottom:10px;">Notes & Follow-ups</div>
+        <div class="notes-list" id="notes-list">
+          <!-- Injected by JS -->
+        </div>
+        <div class="note-input-row">
+          <textarea class="note-textarea" id="note-input" placeholder="Write a note or follow-up..."></textarea>
+          <button class="btn btn-sm btn-cyan" style="align-self:flex-end;white-space:nowrap" onclick="addNote()">+ Add Note</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       JAVASCRIPT
+  ============================================================ -->
+  <script>
+    /* ===========================================================
+       CURSOR ENGINE — "Top Left Corner Bracket"
+       - bracket: an L-shape (two lines via ::before/::after) that
+         positions itself so its top-left corner = mouse position
+       - dot: 3px amber dot that snaps exactly to mouse
+       - lerp: bracket follows with slight lag (professional feel)
+       - hover/click states handled via class toggling
+    =========================================================== */
+    (function () {
+      if (window.matchMedia('(hover: none)').matches) return;
+
+      const bracket = document.getElementById('cur-bracket');
+      const dot     = document.getElementById('cur-dot');
+
+      let mx = -100, my = -100;   // raw mouse
+      let bx = -100, by = -100;   // bracket lerped position
+
+      document.addEventListener('mousemove', e => {
+        mx = e.clientX;
+        my = e.clientY;
+      });
+
+      // Hover: any interactive element
+      document.addEventListener('mouseover', e => {
+        const el = e.target.closest('a, button, input, select, textarea, [role="button"], .note-delete');
+        if (el) {
+          bracket.classList.add('hov');
+          dot.classList.add('hov');
+        } else {
+          bracket.classList.remove('hov');
+          dot.classList.remove('hov');
+        }
+      });
+
+      // Click feedback
+      document.addEventListener('mousedown', () => {
+        bracket.classList.add('clk');
+        dot.classList.add('clk');
+      });
+      document.addEventListener('mouseup', () => {
+        bracket.classList.remove('clk');
+        dot.classList.remove('clk');
+      });
+
+      // Window leave/enter
+      document.addEventListener('mouseleave', () => {
+        bracket.style.opacity = '0';
+        dot.style.opacity = '0';
+      });
+      document.addEventListener('mouseenter', () => {
+        bracket.style.opacity = '1';
+        dot.style.opacity = '1';
+      });
+
+      // rAF loop
+      function tick() {
+        // Dot: instant snap (offset by 0 — top-left corner IS position)
+        dot.style.transform = `translate(${mx}px, ${my}px)`;
+
+        // Bracket: lerp at 0.14 speed
+        bx += (mx - bx) * 0.14;
+        by += (my - by) * 0.14;
+        // Position bracket so its top-left corner = cursor point
+        bracket.style.transform = `translate(${bx}px, ${by}px)`;
+
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+    })();
+
+    /* ===========================================================
+       TOAST SYSTEM
+       showToast(message, type)
+       types: 'success' | 'error' | 'info' | '' (default amber)
+    =========================================================== */
+    function showToast(msg, type = '') {
+      const icons = { success: '✅', error: '❌', info: 'ℹ️', '': '⚡' };
+      const container = document.getElementById('toast-container');
+
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.innerHTML = `<span class="toast-icon">${icons[type] || '⚡'}</span>${msg}`;
+      container.appendChild(t);
+
+      // Auto remove after 3.2s
+      setTimeout(() => {
+        t.classList.add('out');
+        setTimeout(() => t.remove(), 350);
+      }, 3200);
+    }
+
+    /* ===========================================================
+       AUTH — Login / Logout
+    =========================================================== */
+    const CREDS = { username: 'admin', password: '1234' };
+
+    function doLogin() {
+      const u = document.getElementById('login-user').value.trim();
+      const p = document.getElementById('login-pass').value;
+      const err = document.getElementById('login-error');
+
+      if (u === CREDS.username && p === CREDS.password) {
+        localStorage.setItem('crm_auth', '1');
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+        renderLeads();
+        updateStats();
+        showToast('Welcome back, Admin!', 'success');
+        err.classList.remove('show');
+      } else {
+        err.classList.add('show');
+        document.getElementById('login-pass').value = '';
+      }
+    }
+
+    function doLogout() {
+      localStorage.removeItem('crm_auth');
+      document.getElementById('app').classList.remove('visible');
+      document.getElementById('login-screen').style.display = 'flex';
+      document.getElementById('login-user').value = '';
+      document.getElementById('login-pass').value = '';
+      showToast('Signed out successfully.', 'info');
+    }
+
+    // Auto-login if session exists
+    window.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem('crm_auth') === '1') {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+        renderLeads();
+        updateStats();
+      }
+
+      // Allow Enter key on login form
+      ['login-user','login-pass'].forEach(id => {
+        document.getElementById(id).addEventListener('keydown', e => {
+          if (e.key === 'Enter') doLogin();
+        });
+      });
+    });
+
+    /* ===========================================================
+       DATA LAYER — localStorage wrapper
+       leads: array of { id, name, email, source, status, createdAt }
+       notes: object { leadId: [ { text, createdAt }, ... ] }
+    =========================================================== */
+    function getLeads() {
+      return JSON.parse(localStorage.getItem('crm_leads') || '[]');
+    }
+
+    function saveLeads(leads) {
+      localStorage.setItem('crm_leads', JSON.stringify(leads));
+    }
+
+    function getNotes(leadId) {
+      const all = JSON.parse(localStorage.getItem('crm_notes') || '{}');
+      return all[leadId] || [];
+    }
+
+    function saveNote(leadId, notes) {
+      const all = JSON.parse(localStorage.getItem('crm_notes') || '{}');
+      all[leadId] = notes;
+      localStorage.setItem('crm_notes', JSON.stringify(all));
+    }
+
+    function deleteNotesForLead(leadId) {
+      const all = JSON.parse(localStorage.getItem('crm_notes') || '{}');
+      delete all[leadId];
+      localStorage.setItem('crm_notes', JSON.stringify(all));
+    }
+
+    /* ===========================================================
+       STATS — update the top 4 cards
+    =========================================================== */
+    function updateStats() {
+      const leads = getLeads();
+      document.getElementById('stat-total').textContent     = leads.length;
+      document.getElementById('stat-new').textContent       = leads.filter(l => l.status === 'New').length;
+      document.getElementById('stat-contacted').textContent = leads.filter(l => l.status === 'Contacted').length;
+      document.getElementById('stat-converted').textContent = leads.filter(l => l.status === 'Converted').length;
+    }
+
+    /* ===========================================================
+       ADD LEAD
+    =========================================================== */
+    function addLead() {
+      const name   = document.getElementById('f-name').value.trim();
+      const email  = document.getElementById('f-email').value.trim();
+      const source = document.getElementById('f-source').value;
+      const status = document.getElementById('f-status').value;
+
+      if (!name) { showToast('Name is required.', 'error'); return; }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast('Enter a valid email address.', 'error'); return;
+      }
+
+      const leads = getLeads();
+
+      // Prevent duplicate emails
+      if (leads.some(l => l.email.toLowerCase() === email.toLowerCase())) {
+        showToast('A lead with this email already exists.', 'error'); return;
+      }
+
+      const lead = {
+        id: Date.now().toString(),
+        name, email, source, status,
+        createdAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      };
+
+      leads.unshift(lead); // newest first
+      saveLeads(leads);
+
+      // Reset form
+      document.getElementById('f-name').value  = '';
+      document.getElementById('f-email').value = '';
+      document.getElementById('f-source').value  = 'Website';
+      document.getElementById('f-status').value  = 'New';
+
+      renderLeads();
+      updateStats();
+      showToast(`Lead "${name}" added successfully!`, 'success');
+    }
+
+    /* ===========================================================
+       UPDATE STATUS
+    =========================================================== */
+    function updateStatus(id, newStatus) {
+      const leads = getLeads();
+      const lead = leads.find(l => l.id === id);
+      if (lead) {
+        lead.status = newStatus;
+        saveLeads(leads);
+        updateStats();
+        // Re-render just the badge in that row (avoid full re-render)
+        const badge = document.querySelector(`[data-badge="${id}"]`);
+        if (badge) {
+          badge.className = 'status-badge status-' + newStatus.toLowerCase();
+          badge.innerHTML = `${newStatus}`;
+          badge.innerHTML = `<span></span>${newStatus}`;
+        }
+        showToast(`Status updated to "${newStatus}".`);
+      }
+    }
+
+    /* ===========================================================
+       DELETE LEAD
+    =========================================================== */
+    function deleteLead(id) {
+      let leads = getLeads();
+      const lead = leads.find(l => l.id === id);
+      if (!lead) return;
+
+      if (!confirm(`Delete lead "${lead.name}"? This cannot be undone.`)) return;
+
+      leads = leads.filter(l => l.id !== id);
+      saveLeads(leads);
+      deleteNotesForLead(id);
+
+      // Animate row out
+      const row = document.querySelector(`tr[data-id="${id}"]`);
+      if (row) {
+        row.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        row.style.opacity = '0';
+        row.style.transform = 'translateX(20px)';
+        setTimeout(() => { renderLeads(); updateStats(); }, 300);
+      } else {
+        renderLeads();
+        updateStats();
+      }
+
+      showToast(`Lead "${lead.name}" deleted.`, 'info');
+    }
+
+    /* ===========================================================
+       RENDER LEADS TABLE
+    =========================================================== */
+    function renderLeads() {
+      const tbody    = document.getElementById('leads-tbody');
+      const empty    = document.getElementById('empty-state');
+      const countEl  = document.getElementById('leads-count');
+      const search   = document.getElementById('search-input').value.toLowerCase().trim();
+      const filter   = document.getElementById('filter-status').value;
+
+      let leads = getLeads();
+
+      // Filter
+      if (filter !== 'all') leads = leads.filter(l => l.status === filter);
+      if (search) leads = leads.filter(l =>
+        l.name.toLowerCase().includes(search) ||
+        l.email.toLowerCase().includes(search) ||
+        l.source.toLowerCase().includes(search)
+      );
+
+      countEl.textContent = leads.length;
+
+      if (leads.length === 0) {
+        tbody.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+      }
+
+      empty.style.display = 'none';
+
+      tbody.innerHTML = leads.map((lead, idx) => `
+        <tr data-id="${lead.id}">
+          <td style="color:var(--txt3);font-family:var(--f-mono);font-size:0.7rem">${idx + 1}</td>
+          <td class="lead-name">${escHtml(lead.name)}</td>
+          <td class="lead-email">${escHtml(lead.email)}</td>
+          <td><span class="source-tag">${escHtml(lead.source)}</span></td>
+          <td>
+            <span class="status-badge status-${lead.status.toLowerCase()}" data-badge="${lead.id}">
+              ${escHtml(lead.status)}
+            </span>
+          </td>
+          <td>
+            <div class="actions-cell">
+              <select class="status-select" onchange="updateStatus('${lead.id}', this.value)" title="Change status">
+                <option value="New"       ${lead.status==='New'       ?'selected':''}>New</option>
+                <option value="Contacted" ${lead.status==='Contacted' ?'selected':''}>Contacted</option>
+                <option value="Converted" ${lead.status==='Converted' ?'selected':''}>Converted</option>
+              </select>
+              <button class="btn btn-sm btn-cyan" onclick="openNotes('${lead.id}')" title="Notes">📝</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteLead('${lead.id}')" title="Delete">🗑</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    /* ===========================================================
+       NOTES MODAL
+    =========================================================== */
+    let activeLeadId = null;
+
+    function openNotes(leadId) {
+      const leads = getLeads();
+      const lead = leads.find(l => l.id === leadId);
+      if (!lead) return;
+
+      activeLeadId = leadId;
+
+      document.getElementById('modal-lead-name').textContent  = lead.name;
+      document.getElementById('modal-lead-email').textContent = lead.email;
+      document.getElementById('note-input').value = '';
+
+      renderNotesList(leadId);
+
+      document.getElementById('notes-modal').classList.add('open');
+    }
+
+    function closeNotesModal(force) {
+      if (force === true || (force && force.target === document.getElementById('notes-modal'))) {
+        document.getElementById('notes-modal').classList.remove('open');
+        activeLeadId = null;
+      }
+    }
+
+    function renderNotesList(leadId) {
+      const notes = getNotes(leadId);
+      const list  = document.getElementById('notes-list');
+
+      if (notes.length === 0) {
+        list.innerHTML = '<div class="no-notes">No notes yet. Add the first one below.</div>';
+        return;
+      }
+
+      list.innerHTML = notes.map((n, i) => `
+        <div class="note-item">
+          <div class="note-text">${escHtml(n.text)}</div>
+          <div class="note-meta">${n.createdAt}</div>
+          <button class="note-delete" onclick="deleteNote(${i})" title="Delete note">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function addNote() {
+      if (!activeLeadId) return;
+      const input = document.getElementById('note-input');
+      const text  = input.value.trim();
+
+      if (!text) { showToast('Note cannot be empty.', 'error'); return; }
+
+      const notes = getNotes(activeLeadId);
+      notes.push({
+        text,
+        createdAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      });
+      saveNote(activeLeadId, notes);
+      input.value = '';
+      renderNotesList(activeLeadId);
+      showToast('Note added.', 'success');
+    }
+
+    function deleteNote(index) {
+      if (!activeLeadId) return;
+      const notes = getNotes(activeLeadId);
+      notes.splice(index, 1);
+      saveNote(activeLeadId, notes);
+      renderNotesList(activeLeadId);
+      showToast('Note removed.', 'info');
+    }
+
+    // Close modal on Escape key
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeNotesModal(true);
+      // Ctrl+Enter adds note from textarea
+      if (e.key === 'Enter' && e.ctrlKey && activeLeadId) addNote();
+    });
+
+    /* ===========================================================
+       UTILITY — escape HTML to prevent XSS
+    =========================================================== */
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+
+</body>
+</html>
